@@ -1,0 +1,56 @@
+
+name: Build BKBazar Android APK
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Extract Flutter source
+        run: |
+          unzip -q bkbazar_source.zip -d .
+          test -f bkbazar_user_app/pubspec.yaml
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Generate Android project
+        working-directory: bkbazar_user_app
+        run: flutter create . --platforms=android --org com.bkbazar --project-name bkbazar_user --no-pub
+
+      - name: Configure app
+        working-directory: bkbazar_user_app
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("android/app/src/main/AndroidManifest.xml")
+          s = p.read_text()
+          permission = '<uses-permission android:name="android.permission.INTERNET"/>'
+          if permission not in s:
+              s = s.replace('<application', permission + '\n    <application', 1)
+          s = s.replace('android:label="bkbazar_user"', 'android:label="BKBazar"')
+          p.write_text(s)
+          PY
+
+      - name: Install dependencies
+        working-directory: bkbazar_user_app
+        run: flutter pub get
+
+      - name: Build release APK
+        working-directory: bkbazar_user_app
+        run: flutter build apk --release
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: BKBazar-Android-APK
+          path: bkbazar_user_app/build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error

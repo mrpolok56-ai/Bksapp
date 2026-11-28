@@ -13,7 +13,7 @@ jobs:
 
       - name: Extract Flutter source
         run: |
-          unzip -q bkbazar_source.zip -d .
+          unzip -q BKBazar_GitHub_Mobile_Starter.zip -d .
           test -f bkbazar_user_app/pubspec.yaml
 
       - name: Set up Flutter

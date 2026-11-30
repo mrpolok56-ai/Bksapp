@@ -1,0 +1,61 @@
+
+name: BKbazar Android APK Build
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "*.zip"
+      - ".github/workflows/build-apk.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Extract Android Project
+        run: |
+          mkdir -p project
+          ZIP_FILE=$(find . -maxdepth 1 -name "*.zip" | head -n 1)
+          test -n "$ZIP_FILE"
+          unzip -q "$ZIP_FILE" -d project
+
+      - name: Build Debug APK
+        run: |
+          GRADLEW=$(find project -type f -name gradlew | head -n 1)
+          test -n "$GRADLEW"
+          PROJECT_DIR=$(dirname "$GRADLEW")
+          cd "$PROJECT_DIR"
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Collect APK
+        run: |
+          mkdir -p apk-output
+          find project -type f \
+            -path "*/build/outputs/apk/debug/*.apk" \
+            -exec cp {} apk-output/ \;
+          test -n "$(find apk-output -name "*.apk")"
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: BKbazar-Android-APK
+          path: apk-output/*.apk
+          if-no-files-found: error
+          retention-days: 14
